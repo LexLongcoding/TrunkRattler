@@ -64,7 +64,7 @@ Tests: `g++ -O2 -std=c++17 -I Source tests/dsp_test.cpp -o dsp_test && ./dsp_tes
 `-DTR_BUILD_TESTS=ON` and run `TrunkRattlerTests out` (plugin, presets, state, safety, editor screenshots, paint cost).
 The manual is generated with `python3 docs/manual/make_manual.py` (needs `reportlab` and `pillow`).
 
-Releases are built by GitHub Actions: push a tag like `v1.0.1`.
+Releases are built by GitHub Actions: push a tag like `v1.0.1`, or put `[release]` in a commit message on main (the version comes from `CMakeLists.txt`).
 
 ## License
 
