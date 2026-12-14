@@ -18,7 +18,7 @@ inline const Colour iceBlue    { 0xff5ad1ff };   // button / knob illumination
 inline const Colour amber      { 0xffffa21f };
 inline const Colour hotRed     { 0xffff3a2e };
 inline const Colour labelWhite { 0xffeef4ff };
-inline const Colour sprayPink  { 0xffff2f9a };   // graffiti
+inline const Colour sprayPink  { 0xffff2f9a };   // wall tags
 inline const Colour sprayLime  { 0xffb6ff3b };
 
 // Fonts live here (not in statics): released when the last editor closes, before the host tears down graphics.
@@ -26,18 +26,19 @@ struct Assets
 {
     Assets();
     ~Assets();
-    juce::Typeface::Ptr tag, hand, tech, mono;
+    juce::Typeface::Ptr hand, tech, mono, bling;
     using Holder = juce::SharedResourcePointer<Assets>;
 };
 const Assets* assets();
 
-juce::Font tagFont (float height);    // Sedgwick Ave Display - graffiti handstyle (title)
+juce::Font blingFont (float height);  // Archivo Black - heavy letters for the iced-out title
 juce::Font handFont (float height);   // Sedgwick Ave - legible graffiti marker (labels)
 juce::Font techFont (float height);   // Michroma - faceplate printing
 juce::Font monoFont (float height);   // Share Tech Mono - display
 
-// Fills a spray-painted graffiti word: outline, 3D drop, fill gradient, highlight, drips.
-void graffitiText (juce::Graphics&, const juce::String&, juce::Rectangle<float> area, float height, float slant);
+// Iced-out lettering: chrome rim, pave-diamond face, glittering 3D edge and sparkles.
+// Drawn once into the cached background.
+void blingText (juce::Graphics&, const juce::String&, juce::Rectangle<float> area);
 
 class LookAndFeel : public juce::LookAndFeel_V4
 {

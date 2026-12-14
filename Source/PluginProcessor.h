@@ -36,6 +36,14 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     trk::Params readParams() const;
 
+    // ---- user presets: one .trpreset file (XML) per preset in the user's app-data folder
+    static juce::File userPresetFolder();
+    juce::Array<juce::File> userPresetFiles() const;
+    bool saveUserPreset (const juce::String& name);          // message thread
+    bool loadUserPreset (const juce::File&);                 // message thread
+    void loadFactoryPreset (int i) { if (juce::isPositiveAndBelow (i, getNumPrograms())) applyProgram (i); }   // message thread, always re-applies
+    juce::String currentUserPreset() const { return apvts.state.getProperty ("userPreset", "").toString(); }
+
     // Live values for the UI, written by the audio thread (relaxed atomics, no locks)
     struct UiMeters
     {

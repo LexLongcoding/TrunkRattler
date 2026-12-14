@@ -19,7 +19,7 @@ bool Display::setState (const State& s)
     st = s;
     const int key[12] = { segsFromDb (s.inDb, 28, -48), segsFromDb (s.outDb, 28, -48), (int) std::round (s.grDb * 2),
                           (int) (s.sub * 10), (int) (s.panel * 10), (int) (s.plate * 10), (int) (s.out * 10), s.program,
-                          s.outDb > -0.5f ? 1 : 0, s.sub > 0.08f ? 1 : 0, 0, 0 };
+                          s.outDb > -0.5f ? 1 : 0, s.sub > 0.08f ? 1 : 0, s.user ? 1 : 0, 0 };
     const String text = s.paramName + "|" + s.paramValue + "|" + s.presetName;
     bool changed = text != drawnText;
     for (int i = 0; i < 12; ++i) if (key[i] != drawnKey[i]) changed = true;
@@ -64,8 +64,8 @@ void Display::paint (Graphics& g)
     }
     else
     {
-        glowText ("P" + String (st.program + 1).paddedLeft ('0', 2), line1.removeFromLeft (58.0f), theme::monoFont (34.0f), theme::amber, Justification::left);
-        glowText (st.presetName, line1, theme::monoFont (34.0f), on, Justification::left);
+        glowText (st.user ? String ("USR") : "P" + String (st.program + 1).paddedLeft ('0', 2), line1.removeFromLeft (58.0f), theme::monoFont (34.0f), theme::amber, Justification::left);
+        glowText (st.presetName.substring (0, 17), line1, theme::monoFont (34.0f), on, Justification::left);
     }
 
     // --- indicators

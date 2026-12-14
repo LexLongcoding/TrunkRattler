@@ -12,6 +12,7 @@ public:
     struct State
     {
         int program = 0;
+        bool user = false;              // a user preset is loaded: show USR instead of the number
         juce::String presetName;
         juce::String paramName, paramValue;   // shown instead of the preset while a control is touched
         float inDb = -100, outDb = -100, grDb = 0;

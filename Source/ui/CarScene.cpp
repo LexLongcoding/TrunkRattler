@@ -51,12 +51,9 @@ void drawBackdrop (Graphics& g, float W)
         g.fillRect (0.0f, wallTop - 6.0f, W, wallBot - wallTop + 6.0f);
     }
 
-    // the title, sprayed on the wall
-    theme::graffitiText (g, "Trunk Rattler", { 150.0f, 34.0f, W - 300.0f, 150.0f }, 120.0f, 0.06f);
-    // small tags and stencil text
-    g.setFont (theme::handFont (20.0f));
-    g.setColour (theme::sprayLime.withAlpha (0.85f));
-    g.drawText ("bass you can feel from the curb", Rectangle<float> (W - 330.0f, 186.0f, 300.0f, 24.0f), Justification::centredRight);
+    // the title: iced-out lettering on the wall
+    theme::blingText (g, "TRUNK RATTLER", { 110.0f, 44.0f, W - 220.0f, 118.0f });
+    // stencil sign
     g.setFont (theme::techFont (9.0f));
     g.setColour (Colour (0xffd7d2c8).withAlpha (0.55f));
     g.drawText ("NO LOITERING  -  NO LOUD MUSIC AFTER 10 PM", Rectangle<float> (24.0f, 200.0f, 320.0f, 14.0f), Justification::left);
@@ -87,88 +84,90 @@ void drawBackdrop (Graphics& g, float W)
     }
 }
 
-// ================================================================== the car (car coordinates: ground at y = 200)
+// ================================================================== the car
+// Drawn in "reference" units (a 1400 px wide side view, ground at y = 555) and mapped to car
+// coordinates (ground at y = 200) by T(). Proportions follow a typical early-2000s compact sedan:
+// tall body, thick sloping hood, high beltline, short high trunk.
 namespace
 {
-const Point<float> kRearWheel { 530.0f, 156.0f }, kFrontWheel { 140.0f, 156.0f };
-constexpr float kTyre = 44.0f;
-const Point<float> kLidHinge { 566.0f, 80.0f };
-const Point<float> kPlateBolt { 682.0f, 110.0f };
-const Rectangle<float> kLidBox { 560.0f, 56.0f, 128.0f, 58.0f };
-const Rectangle<float> kPlateBox { 672.0f, 102.0f, 24.0f, 42.0f };
+constexpr float kK = 0.46f;
+inline Point<float> T (float x, float y) { return { (x - 5.0f) * kK, 200.0f - (555.0f - y) * kK }; }
+inline float L (float v) { return v * kK; }   // a length
 
-void addArch (Path& p, Point<float> c, float r, float fromX, float toX)
+struct PB   // path builder in reference units
 {
-    // from the right side over the top to the left side
-    p.lineTo (fromX, 172.0f);
-    for (int i = 0; i <= 24; ++i)
+    Path p;
+    PB& m (float x, float y) { p.startNewSubPath (T (x, y)); return *this; }
+    PB& l (float x, float y) { p.lineTo (T (x, y)); return *this; }
+    PB& q (float cx, float cy, float x, float y) { p.quadraticTo (T (cx, cy), T (x, y)); return *this; }
+    PB& z() { p.closeSubPath(); return *this; }
+    PB& arch (float cx, float cy, float r, float startX, float endX)
     {
-        const float a = MathConstants<float>::pi * (float) i / 24.0f;
-        p.lineTo (c.x + r * std::cos (a), c.y + 4.0f - r * 0.98f * std::sin (a));
+        // wheel opening: from the right, over the top, to the left
+        l (startX, cy + 6.0f);
+        for (int i = 0; i <= 28; ++i)
+        {
+            const float a = -0.08f + (MathConstants<float>::pi + 0.16f) * (float) i / 28.0f;
+            l (cx + r * std::cos (a), cy - r * std::sin (a));
+        }
+        return l (endX, cy + 6.0f);
     }
-    p.lineTo (toX, 172.0f);
-}
+};
+
+const Point<float> kRearWheel = T (1150, 465), kFrontWheel = T (295, 465);
+const float kTyre = L (92);
+const Point<float> kLidHinge = T (1228, 220);
+const Point<float> kPlateBolt = T (1393, 352);
+const Rectangle<float> kLidBox = Rectangle<float>::leftTopRightBottom (T (1215, 0).x, T (0, 185).y, T (1385, 0).x, T (0, 262).y);
+const Rectangle<float> kPlateBox = Rectangle<float>::leftTopRightBottom (T (1378, 0).x, T (0, 338).y, T (1412, 0).x, T (0, 408).y);
 
 Path silhouette()
 {
-    Path p;
-    p.startNewSubPath (20, 170);
-    p.quadraticTo (6, 166, 6, 148);
-    p.lineTo (8, 130);
-    p.quadraticTo (10, 116, 34, 110);
-    p.lineTo (100, 98);
-    p.quadraticTo (170, 90, 212, 86);
-    p.lineTo (298, 32);
-    p.quadraticTo (312, 22, 340, 20);
-    p.lineTo (460, 21);
-    p.quadraticTo (482, 22, 498, 34);
-    p.lineTo (566, 76);
-    p.lineTo (650, 82);
-    p.quadraticTo (672, 84, 676, 98);
-    p.lineTo (680, 126);
-    p.quadraticTo (682, 160, 672, 170);
-    addArch (p, kRearWheel, 57.0f, 590.0f, 470.0f);
-    addArch (p, kFrontWheel, 57.0f, 200.0f, 82.0f);
-    p.closeSubPath();
-    return p;
+    PB b;
+    b.m (22, 497).q (6, 494, 6, 470).l (8, 420).q (10, 396, 34, 384)          // front bumper
+     .q (46, 352, 84, 336)                                                   // nose
+     .q (200, 292, 330, 271).q (400, 262, 434, 258)                          // hood up to the cowl
+     .l (628, 146).q (650, 131, 700, 126)                                    // windshield
+     .q (860, 111, 1010, 117).q (1046, 121, 1066, 138)                       // roof
+     .l (1226, 214)                                                          // rear window
+     .l (1335, 226).q (1362, 230, 1368, 250)                                 // trunk deck
+     .l (1372, 330).q (1399, 334, 1401, 362).l (1401, 425).q (1399, 446, 1374, 452)   // rear bumper
+     .arch (1150, 465, 120, 1272, 1028)
+     .l (1020, 497).l (420, 497)
+     .arch (295, 465, 120, 417, 173)
+     .l (166, 502).z();
+    return b.p;
 }
 
 Path lidPath()
 {
-    Path p;
-    p.startNewSubPath (566, 76);
-    p.lineTo (650, 82);
-    p.quadraticTo (672, 84, 676, 98);
-    p.lineTo (678, 110);
-    p.lineTo (665, 107);
-    p.quadraticTo (652, 92, 604, 89);
-    p.lineTo (570, 86);
-    p.closeSubPath();
-    return p;
+    PB b;
+    b.m (1226, 214).l (1335, 226).q (1360, 229, 1366, 240).l (1361, 252).l (1300, 245).l (1232, 233).z();
+    return b.p;
 }
 
 void paintPaint (Graphics& g, const Path& p, Rectangle<float> b)
 {
-    // glossy black paint: dark body, sky reflection on the upper surfaces, street light along the shoulder
-    ColourGradient paint (Colour (0xff3b404b), 0, b.getY(), Colour (0xff040405), 0, b.getBottom(), false);
-    paint.addColour (0.30, Colour (0xff15171c));
-    paint.addColour (0.42, Colour (0xff6c5876));     // dusk sky in the shoulder line
-    paint.addColour (0.47, Colour (0xff111216));
-    paint.addColour (0.75, Colour (0xff08090b));
+    // glossy black paint: dark body, dusk-sky reflection along the shoulder, street light on the top surfaces
+    ColourGradient paint (Colour (0xff3d424d), 0, b.getY(), Colour (0xff040405), 0, b.getBottom(), false);
+    paint.addColour (0.30, Colour (0xff1a1c22));
+    paint.addColour (0.49, Colour (0xff141519));
+    paint.addColour (0.515, Colour (0xff5a4c66));
+    paint.addColour (0.54, Colour (0xff121317));
+    paint.addColour (0.80, Colour (0xff08090b));
     g.setGradientFill (paint);
     g.fillPath (p);
 }
 
 void drawWheel (Graphics& g, Point<float> c)
 {
-    // tyre
     ColourGradient tyre (Colour (0xff2a2b2e), c.x, c.y - kTyre, Colour (0xff070708), c.x, c.y + kTyre, false);
     g.setGradientFill (tyre);
     g.fillEllipse (c.x - kTyre, c.y - kTyre, kTyre * 2, kTyre * 2);
     g.setColour (Colour (0xff3a3b3f));
     g.drawEllipse (c.x - kTyre + 5, c.y - kTyre + 5, kTyre * 2 - 10, kTyre * 2 - 10, 1.0f);
     // plastic wheel cover, five-slot design
-    const float hr = 29.0f;
+    const float hr = kTyre * 0.68f;
     ColourGradient cover (Colour (0xffe3e7ec), c.x - hr, c.y - hr, Colour (0xff6d747d), c.x + hr * 0.6f, c.y + hr, false);
     g.setGradientFill (cover);
     g.fillEllipse (c.x - hr, c.y - hr, hr * 2, hr * 2);
@@ -179,10 +178,10 @@ void drawWheel (Graphics& g, Point<float> c)
         const float a = MathConstants<float>::twoPi * (float) k / 5.0f + 0.3f;
         Path slot;
         auto pt = [&] (float ang, float rad) { return Point<float> (c.x + std::cos (ang) * rad, c.y + std::sin (ang) * rad); };
-        slot.startNewSubPath (pt (a - 0.20f, 11.0f));
-        slot.lineTo (pt (a - 0.42f, 24.0f));
-        slot.quadraticTo (pt (a, 26.0f), pt (a + 0.42f, 24.0f));
-        slot.lineTo (pt (a + 0.20f, 11.0f));
+        slot.startNewSubPath (pt (a - 0.20f, hr * 0.38f));
+        slot.lineTo (pt (a - 0.42f, hr * 0.82f));
+        slot.quadraticTo (pt (a, hr * 0.9f), pt (a + 0.42f, hr * 0.82f));
+        slot.lineTo (pt (a + 0.20f, hr * 0.38f));
         slot.closeSubPath();
         g.setColour (Colour (0xff17191c));
         g.fillPath (slot);
@@ -193,6 +192,12 @@ void drawWheel (Graphics& g, Point<float> c)
     g.fillEllipse (c.x - 8, c.y - 8, 16, 16);
     g.setColour (Colour (0xff50565e));
     g.drawEllipse (c.x - 8, c.y - 8, 16, 16, 1.0f);
+    for (int k = 0; k < 5; ++k)   // lug nuts
+    {
+        const float a = MathConstants<float>::twoPi * (float) k / 5.0f;
+        g.setColour (Colour (0xff3c4148));
+        g.fillEllipse (c.x + std::cos (a) * 4.5f - 1.2f, c.y + std::sin (a) * 4.5f - 1.2f, 2.4f, 2.4f);
+    }
 }
 
 void drawBody (Graphics& g)
@@ -202,97 +207,111 @@ void drawBody (Graphics& g)
 
     // shadow on the asphalt
     {
-        ColourGradient sh (Colours::black.withAlpha (0.75f), 345, 198, Colours::black.withAlpha (0.0f), 345, 216, false);
+        const auto c = T (700, 552);
+        ColourGradient sh (Colours::black.withAlpha (0.75f), c.x, c.y - 6, Colours::black.withAlpha (0.0f), c.x, c.y + 14, false);
         g.setGradientFill (sh);
-        g.fillEllipse (-10, 188, 710, 26);
+        g.fillEllipse (T (-10, 0).x, c.y - 12, L (1440), 26);
     }
-    // wheel wells (dark) and wheels
+    // wheel wells and wheels
     g.setColour (Colour (0xff050506));
-    g.fillEllipse (kRearWheel.x - 54, kRearWheel.y - 52, 108, 104);
-    g.fillEllipse (kFrontWheel.x - 54, kFrontWheel.y - 52, 108, 104);
+    for (auto c : { kRearWheel, kFrontWheel })
+    {
+        Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (Rectangle<float> (c.x - L (130), c.y - L (130), L (260), L (130) + L (40)).toNearestInt());
+        g.fillEllipse (c.x - L (121), c.y - L (121), L (242), L (242));
+    }
     drawWheel (g, kRearWheel);
     drawWheel (g, kFrontWheel);
 
     paintPaint (g, sil, b);
 
+    // black lower edge (rocker and bumper lips)
+    g.setColour (Colour (0xff0a0a0c));
+    { PB r; r.m (420, 486).l (1020, 486).l (1020, 498).l (420, 498).z(); g.fillPath (r.p); }
+    { PB r; r.m (20, 484).l (168, 490).l (166, 503).l (22, 498).z(); g.fillPath (r.p); }
+
     // the trunk opening under the lid (seen when the lid jumps)
     g.setColour (Colour (0xff020203));
     g.fillPath (lidPath(), AffineTransform::translation (0, 2.0f));
 
-    // glass area: black window frame then tinted glass with a sky reflection
-    Path dlo;
-    dlo.startNewSubPath (216, 90); dlo.lineTo (298, 34); dlo.quadraticTo (312, 24, 338, 24); dlo.lineTo (458, 25);
-    dlo.quadraticTo (480, 27, 494, 38); dlo.lineTo (556, 79); dlo.closeSubPath();
-    g.setColour (Colour (0xff030304));
-    g.fillPath (dlo);
-    auto glass = [&] (Path p)
+    // window frame, then tinted glass with a sky reflection
+    { PB d; d.m (498, 280).l (628, 152).q (650, 137, 700, 132).l (1008, 126).q (1042, 129, 1062, 146).l (1112, 238).z();
+      g.setColour (Colour (0xff030304)); g.fillPath (d.p); }
+    auto glass = [&] (const Path& p)
     {
-        ColourGradient gl (Colour (0xff3d4658), 0, 28, Colour (0xff0b0d12), 0, 90, false);
+        const auto gb = p.getBounds();
+        ColourGradient gl (Colour (0xff414b5e), 0, gb.getY(), Colour (0xff0b0d12), 0, gb.getBottom(), false);
         gl.addColour (0.35, Colour (0xff1a1f2b));
         g.setGradientFill (gl);
         g.fillPath (p);
-        // diagonal reflection streak
         Graphics::ScopedSaveState s (g);
         g.reduceClipRegion (p);
+        PB st; st.m (560, 285).l (640, 285).l (800, 120).l (720, 120).z();
         g.setColour (Colours::white.withAlpha (0.10f));
-        Path streak;
-        streak.addQuadrilateral (260, 90, 300, 90, 380, 20, 340, 20);
-        g.fillPath (streak);
+        g.fillPath (st.p);
         g.setColour (Colours::white.withAlpha (0.05f));
-        streak.applyTransform (AffineTransform::translation (150, 0));
-        g.fillPath (streak);
+        g.fillPath (st.p, AffineTransform::translation (L (330), 0));
     };
-    { Path w; w.startNewSubPath (224, 87); w.lineTo (300, 37); w.quadraticTo (310, 30, 330, 30); w.lineTo (390, 30); w.lineTo (390, 85); w.closeSubPath(); glass (w); }
-    { Path w; w.startNewSubPath (404, 30); w.lineTo (458, 30); w.quadraticTo (474, 32, 484, 40); w.lineTo (512, 79); w.lineTo (404, 83); w.closeSubPath(); glass (w); }
-    { Path w; w.startNewSubPath (494, 42); w.lineTo (546, 77); w.lineTo (521, 79); w.closeSubPath(); glass (w); }
+    { PB w; w.m (526, 272).l (638, 162).q (654, 150, 690, 148).l (782, 146).l (782, 262).z(); glass (w.p); }
+    { PB w; w.m (818, 144).l (986, 140).q (1010, 142, 1026, 156).l (1080, 232).l (818, 254).z(); glass (w.p); }
+    { PB v; v.m (958, 141).l (962, 248); g.setColour (Colour (0xff050506)); g.strokePath (v.p, PathStrokeType (L (9))); }
 
-    // door shut lines, belt and side molding
+    // door shut lines
     g.setColour (Colours::black.withAlpha (0.85f));
     {
-        Path d;
-        d.startNewSubPath (214, 90); d.quadraticTo (208, 130, 212, 170);
-        d.startNewSubPath (398, 84); d.lineTo (398, 172);
-        d.startNewSubPath (514, 80); d.quadraticTo (520, 110, 474, 132);
-        g.strokePath (d, PathStrokeType (1.4f));
+        PB d;
+        d.m (446, 282).q (428, 380, 440, 486);
+        d.m (800, 266).l (800, 488);
+        d.m (1110, 240).q (1128, 300, 1076, 350);
+        g.strokePath (d.p, PathStrokeType (1.4f));
     }
-    g.setColour (Colour (0xff8d96a6).withAlpha (0.55f));
-    g.drawLine (40, 107, 664, 99, 1.1f);                      // shoulder crease highlight
-    g.setColour (Colour (0xff1e2026));
-    g.fillRoundedRectangle (84, 136, 380, 5, 2.5f);          // body-side molding
-    g.fillRoundedRectangle (588, 134, 80, 5, 2.5f);
-    g.setColour (Colours::white.withAlpha (0.12f));
-    g.drawLine (86, 136.5f, 462, 136.5f, 0.8f);
-
-    // door handles, mirror, fuel door
-    for (auto r : { Rectangle<float> (300, 108, 28, 7), Rectangle<float> (470, 104, 26, 7) })
+    // shoulder highlight under the windows and the lower body crease
     {
+        PB h; h.m (90, 342).q (300, 300, 470, 292).l (1330, 250);
+        g.setColour (Colour (0xff9aa3b3).withAlpha (0.45f));
+        g.strokePath (h.p, PathStrokeType (1.1f));
+        PB c; c.m (425, 402).q (720, 397, 1026, 392);
+        g.setColour (Colours::white.withAlpha (0.10f));
+        g.strokePath (c.p, PathStrokeType (1.0f));
+        g.setColour (Colours::black.withAlpha (0.5f));
+        g.strokePath (c.p, PathStrokeType (1.0f), AffineTransform::translation (0, 1.2f));
+    }
+
+    // door handles, mirror, fuel door, lock
+    for (auto xy : { Point<float> (715, 298), Point<float> (1050, 282) })
+    {
+        const auto a = T (xy.x, xy.y);
+        Rectangle<float> r (a.x, a.y, L (55), L (14));
         g.setColour (Colour (0xff0d0e11)); g.fillRoundedRectangle (r, 3.0f);
         g.setColour (Colours::white.withAlpha (0.25f)); g.drawLine (r.getX() + 3, r.getY() + 1, r.getRight() - 3, r.getY() + 1, 0.8f);
     }
-    { Path m; m.startNewSubPath (222, 98); m.quadraticTo (213, 93, 218, 85); m.lineTo (238, 84); m.quadraticTo (246, 91, 236, 99); m.closeSubPath();
-      g.setColour (Colour (0xff0b0c0f)); g.fillPath (m); g.setColour (Colour (0xff6b7280).withAlpha (0.6f)); g.strokePath (m, PathStrokeType (0.8f)); }
-    g.setColour (Colours::black.withAlpha (0.6f));
-    g.drawRoundedRectangle (586, 104, 22, 16, 4, 1.0f);
+    { const auto lk = T (765, 328); g.setColour (Colour (0xff15171b)); g.fillEllipse (lk.x - 2, lk.y - 2, 4, 4); }
+    { PB m; m.m (508, 282).q (494, 266, 508, 248).l (538, 240).q (560, 252, 548, 278).z();
+      g.setColour (Colour (0xff0b0c0f)); g.fillPath (m.p); g.setColour (Colour (0xff6b7280).withAlpha (0.6f)); g.strokePath (m.p, PathStrokeType (0.8f)); }
+    { const auto f = T (1180, 278); g.setColour (Colours::black.withAlpha (0.6f)); g.drawRoundedRectangle (f.x, f.y, L (44), L (34), 4, 1.0f); }
 
-    // headlight
-    { Path h; h.startNewSubPath (10, 128); h.quadraticTo (14, 116, 36, 112); h.lineTo (64, 108); h.quadraticTo (60, 121, 44, 126); h.lineTo (14, 134); h.closeSubPath();
-      ColourGradient hl (Colour (0xffe9eef5), 14, 112, Colour (0xff7c8794), 50, 130, false);
-      g.setGradientFill (hl); g.fillPath (h); g.setColour (Colour (0xff22252b)); g.strokePath (h, PathStrokeType (1.0f)); }
-    // amber side marker and front bumper intake
-    g.setColour (theme::amber.withAlpha (0.85f));
-    g.fillRoundedRectangle (18, 136, 10, 4, 2);
+    // headlight: clear lens with the amber corner
+    { PB h; h.m (50, 390).q (58, 362, 92, 352).l (160, 380).q (120, 394, 54, 394).z();
+      ColourGradient hl (Colour (0xfff1f5fa), T (60, 360).x, T (0, 360).y, Colour (0xff7c8794), T (110, 0).x, T (0, 392).y, false);
+      g.setGradientFill (hl); g.fillPath (h.p);
+      PB a; a.m (104, 366).l (158, 381).q (132, 390, 104, 390).z();
+      g.setColour (theme::amber.withAlpha (0.9f)); g.fillPath (a.p);
+      g.setColour (Colour (0xff22252b)); g.strokePath (h.p, PathStrokeType (1.0f)); }
+    // bumper detail: fog light and grille slot
+    { const auto f = T (30, 445); g.setColour (Colour (0xff15171b)); g.fillEllipse (f.x - 3, f.y - 3, 6, 6); }
     g.setColour (Colours::black.withAlpha (0.8f));
-    g.drawLine (14, 156, 70, 160, 2.0f);
+    { PB s; s.m (12, 425).q (60, 430, 160, 432); g.strokePath (s.p, PathStrokeType (1.4f)); }
 
     // tail light
-    { Path t; t.startNewSubPath (640, 90); t.lineTo (673, 91); t.quadraticTo (678, 104, 679, 124); t.lineTo (650, 117); t.quadraticTo (640, 104, 640, 90); t.closeSubPath();
-      ColourGradient tl (Colour (0xffff5a4a), 650, 92, Colour (0xff7a0b0b), 670, 122, false);
-      g.setGradientFill (tl); g.fillPath (t);
-      g.setColour (Colour (0xffffc3b8).withAlpha (0.6f)); g.drawLine (645, 95, 668, 96, 1.2f);
-      g.setColour (Colours::black.withAlpha (0.7f)); g.strokePath (t, PathStrokeType (1.0f)); }
+    { PB t; t.m (1318, 258).l (1366, 250).q (1372, 268, 1373, 294).l (1330, 284).q (1316, 272, 1318, 258).z();
+      ColourGradient tl (Colour (0xffff5a4a), T (1330, 0).x, T (0, 258).y, Colour (0xff7a0b0b), T (1368, 0).x, T (0, 292).y, false);
+      g.setGradientFill (tl); g.fillPath (t.p);
+      g.setColour (Colour (0xffffc3b8).withAlpha (0.6f));
+      { PB s; s.m (1324, 262).l (1362, 256); g.strokePath (s.p, PathStrokeType (1.2f)); }
+      g.setColour (Colours::black.withAlpha (0.7f)); g.strokePath (t.p, PathStrokeType (1.0f)); }
     // rear bumper line
     g.setColour (Colours::black.withAlpha (0.8f));
-    g.drawLine (600, 150, 681, 148, 1.3f);
+    { PB s; s.m (1240, 330).l (1372, 332); g.strokePath (s.p, PathStrokeType (1.3f)); }
 
     // top edge highlight
     g.setColour (Colour (0xffaab4c4).withAlpha (0.35f));
@@ -302,38 +321,40 @@ void drawBody (Graphics& g)
 void drawLid (Graphics& g)
 {
     const auto lp = lidPath();
-    paintPaint (g, lp, Rectangle<float> (0, 10, 10, 160));
-    g.setColour (Colour (0xffaab4c4).withAlpha (0.45f));
-    g.drawLine (568, 77, 650, 83, 1.0f);
+    paintPaint (g, lp, Rectangle<float> (0, T (0, 120).y, 10, T (0, 500).y - T (0, 120).y));
+    g.setColour (Colour (0xffaab4c4).withAlpha (0.5f));
+    { PB s; s.m (1228, 215).l (1335, 227); g.strokePath (s.p, PathStrokeType (1.0f)); }
     g.setColour (Colours::black.withAlpha (0.9f));
     g.strokePath (lp, PathStrokeType (0.9f));
-    // lip spoiler, very 2002
-    Path posts;
-    posts.addRectangle (612, 74, 4, 10);
-    posts.addRectangle (652, 76, 4, 9);
+    // lip spoiler on posts
+    PB posts;
+    posts.m (1282, 200).l (1290, 200).l (1290, 226).l (1282, 226).z();
+    posts.m (1340, 204).l (1348, 204).l (1348, 230).l (1340, 230).z();
     g.setColour (Colour (0xff0a0b0d));
-    g.fillPath (posts);
-    Path wing;
-    wing.startNewSubPath (598, 72); wing.lineTo (666, 73); wing.quadraticTo (674, 75, 671, 80); wing.lineTo (604, 79); wing.quadraticTo (596, 77, 598, 72); wing.closeSubPath();
-    ColourGradient wg (Colour (0xff4a505b), 0, 72, Colour (0xff060607), 0, 80, false);
+    g.fillPath (posts.p);
+    PB wing;
+    wing.m (1250, 196).l (1370, 199).q (1384, 203, 1378, 212).l (1258, 210).q (1244, 205, 1250, 196).z();
+    const auto wb = wing.p.getBounds();
+    ColourGradient wg (Colour (0xff4a505b), 0, wb.getY(), Colour (0xff060607), 0, wb.getBottom(), false);
     g.setGradientFill (wg);
-    g.fillPath (wing);
+    g.fillPath (wing.p);
     g.setColour (Colour (0xffc1c9d6).withAlpha (0.5f));
-    g.drawLine (600, 72.5f, 664, 73.5f, 0.8f);
+    { PB s; s.m (1254, 197).l (1366, 200); g.strokePath (s.p, PathStrokeType (0.8f)); }
 }
 
 void drawPlate (Graphics& g)
 {
     // seen almost edge-on from the side, hanging from its one remaining bolt
-    Path p;
-    p.startNewSubPath (678, 108); p.lineTo (688, 110); p.lineTo (690, 140); p.lineTo (680, 138); p.closeSubPath();
-    ColourGradient pg (Colour (0xfff3f0e6), 680, 110, Colour (0xffa7a399), 690, 140, false);
+    PB p;
+    p.m (1386, 346).l (1404, 350).l (1408, 402).l (1390, 398).z();
+    const auto pb = p.p.getBounds();
+    ColourGradient pg (Colour (0xfff3f0e6), pb.getX(), pb.getY(), Colour (0xffa7a399), pb.getRight(), pb.getBottom(), false);
     g.setGradientFill (pg);
-    g.fillPath (p);
+    g.fillPath (p.p);
     g.setColour (Colour (0xff1c3f8a));
-    g.drawLine (681, 113, 688, 114, 1.6f);
+    { PB s; s.m (1390, 356).l (1403, 358); g.strokePath (s.p, PathStrokeType (1.6f)); }
     g.setColour (Colour (0xff222222));
-    g.strokePath (p, PathStrokeType (0.9f));
+    g.strokePath (p.p, PathStrokeType (0.9f));
     g.setColour (Colour (0xff9aa2ac));
     g.fillEllipse (kPlateBolt.x - 1.8f, kPlateBolt.y - 1.8f, 3.6f, 3.6f);
 }
@@ -413,7 +434,8 @@ void CarView::paint (Graphics& g)
     // pressure waves behind the car
     if (ringAlpha > 0.01f)
     {
-        const Point<float> c (kOx + 620.0f, kOy + 92.0f);
+        const auto tc = T (1290, 250);
+        const Point<float> c (kOx + tc.x, kOy + tc.y);
         for (int i = 0; i < 3; ++i)
         {
             const float t = std::fmod (ringPhase + (float) i / 3.0f, 1.0f);
@@ -451,7 +473,8 @@ void CarView::paint (Graphics& g)
     if (buzzAlpha > 0.05f)
     {
         g.setColour (theme::labelWhite.withAlpha (jmin (0.9f, buzzAlpha)));
-        const float x = kOx + 698.0f, y = kOy + 116.0f + by;
+        const auto pz = T (1418, 372);
+        const float x = kOx + pz.x, y = kOy + pz.y + by;
         for (int i = 0; i < 3; ++i)
         {
             Path z;

@@ -29,7 +29,7 @@ SRC  = os.path.join(ROOT, "Source")
 FONTS = os.path.join(ROOT, "Resources", "Fonts")
 VERSION = re.search(r"project\(TrunkRattler VERSION ([0-9.]+)", open(os.path.join(ROOT, "CMakeLists.txt")).read()).group(1)
 
-pdfmetrics.registerFont(TTFont("Tag",  os.path.join(FONTS, "SedgwickAveDisplay-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("Tag",  os.path.join(FONTS, "ArchivoBlack-Regular.ttf")))
 pdfmetrics.registerFont(TTFont("Hand", os.path.join(FONTS, "SedgwickAve-Regular.ttf")))
 pdfmetrics.registerFont(TTFont("Tech", os.path.join(FONTS, "Michroma-Regular.ttf")))
 pdfmetrics.registerFont(TTFont("Mono", os.path.join(FONTS, "ShareTechMono-Regular.ttf")))
@@ -45,7 +45,7 @@ MUTED = colors.HexColor("#5F6B78")
 PLATE = colors.HexColor("#1D2026")
 
 S = {
-    "h1":   ParagraphStyle("h1", fontName="Tag", fontSize=26, leading=30, textColor=INK, spaceAfter=8),
+    "h1":   ParagraphStyle("h1", fontName="Tag", fontSize=20, leading=26, textColor=INK, spaceAfter=8),
     "h2":   ParagraphStyle("h2", fontName="Tech", fontSize=11.5, leading=16, textColor=ICE, spaceBefore=12, spaceAfter=5),
     "h3":   ParagraphStyle("h3", fontName="Helvetica-Bold", fontSize=10.5, leading=14, textColor=INK, spaceBefore=7, spaceAfter=3),
     "body": ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=14, textColor=INK, spaceAfter=6),
@@ -115,7 +115,7 @@ def on_page(c, doc):
     W, H = letter
     c.saveState()
     c.setFillColor(PLATE); c.rect(0, H - 0.42 * inch, W, 0.42 * inch, fill=1, stroke=0)
-    c.setFont("Tag", 15); c.setFillColor(ICEHI); c.drawString(0.6 * inch, H - 0.31 * inch, "Trunk Rattler")
+    c.setFont("Tag", 12); c.setFillColor(colors.HexColor("#DDE3EA")); c.drawString(0.6 * inch, H - 0.29 * inch, "TRUNK RATTLER")
     c.setFont("Tech", 7); c.setFillColor(colors.white); c.drawRightString(W - 0.6 * inch, H - 0.27 * inch, "USER MANUAL  -  v" + VERSION)
     c.setFont("Helvetica", 8); c.setFillColor(MUTED); c.drawCentredString(W / 2, 0.45 * inch, str(doc.page))
     c.restoreState()
@@ -133,9 +133,8 @@ def build():
 
     # cover
     st.append(Spacer(1, 0.55 * inch))
-    st.append(Paragraph("Trunk Rattler", ParagraphStyle("c1", fontName="Tag", fontSize=64, leading=70, textColor=ICEHI, alignment=TA_CENTER)))
-    st.append(Paragraph("bass you can feel from the curb", ParagraphStyle("c2", fontName="Hand", fontSize=20, leading=26, textColor=colors.HexColor("#B6FF3B"), alignment=TA_CENTER)))
-    st.append(Spacer(1, 0.35 * inch))
+    st.append(img("title.png", W - 1.4 * inch))
+    st.append(Spacer(1, 0.3 * inch))
     st.append(img("editor.png", W - 1.6 * inch))
     st.append(Spacer(1, 0.3 * inch))
     st.append(Paragraph("USER MANUAL  -  VERSION " + VERSION, ParagraphStyle("c3", fontName="Tech", fontSize=11, leading=16, textColor=colors.white, alignment=TA_CENTER)))
@@ -173,6 +172,7 @@ def build():
     for t in ["Put Trunk Rattler on a bass-heavy track or bus (808s, a bass line, a full beat).",
               "Step through the presets with the 1 to 10 buttons or the &lt;&lt; &gt;&gt; seek buttons. "
               "Click the preset name on the display for a list.",
+              "Found a sound you like? Press <b>SAVE</b> and give it a name (see User presets).",
               "Turn <b>WOOF</b> for more weight, <b>RATTLE</b> and <b>BUZZ</b> for more of the car, <b>CLIP</b> to push the amp.",
               "Use <b>DISTANCE</b> to walk away from the car. Use <b>MIX</b> for parallel processing on a full mix.",
               "Watch the IN / OUT meters. The output can never go over -1 dBFS (see Level safety)."]:
@@ -265,7 +265,7 @@ def build():
     st.append(PageBreak())
     st.append(P("Presets", "h1"))
     st.append(P("Ten factory presets, on the 1 to 10 buttons. Each one starts from the defaults; the table lists the settings that differ. "
-                "Your DAW saves whatever you change with the project."))
+                "Your DAW saves whatever you change with the project, and you can save your own presets too."))
     keymap = [("woof", "WOOF"), ("rattle", "RATTLE"), ("buzz", "BUZZ"), ("clip", "CLIP"), ("flex", "FLEX"),
               ("distance", "DIST"), ("trunk_size", "SIZE"), ("mix", "MIX"), ("width", "WIDTH"), ("output", "OUT")]
     rows = [["#", "PRESET", "CHARACTER", "SETTINGS"]]
@@ -274,6 +274,18 @@ def build():
         rows.append([str(i + 1), "<b>%s</b>" % name, desc, settings or "defaults"])
     t = table(rows, [0.3 * inch, 1.45 * inch, 2.75 * inch, cw - 4.5 * inch])
     st.append(t)
+
+    st.append(P("User presets", "h2"))
+    for t in ["Press <b>SAVE</b> (right of the preset buttons), type a name and press Save. Saving with the name of an "
+              "existing user preset replaces it.",
+              "Click the preset name on the display to open the preset list: factory presets first, then your "
+              "<b>USER</b> presets. The menu can also save, delete the loaded user preset, or show the presets folder.",
+              "While a user preset is loaded the display shows <b>USR</b> and its name. Its name is saved with your project.",
+              "Each preset is a small text file (.trpreset) you can copy to another computer or share. The folder is "
+              "<font name='Mono'>%APPDATA%\\LexLongcoding\\Trunk Rattler\\Presets</font> on Windows, "
+              "<font name='Mono'>~/Library/LexLongcoding/Trunk Rattler/Presets</font> on macOS and "
+              "<font name='Mono'>~/.config/LexLongcoding/Trunk Rattler/Presets</font> on Linux."]:
+        st.append(B(t))
 
     st.append(P("Level safety", "h2"))
     st.append(P("Trunk Rattler is built to sound violently overloaded without producing unsafe levels:"))
@@ -309,7 +321,7 @@ def build():
 
     st.append(P("Credits and license", "h2"))
     st.append(P("Trunk Rattler by LexLongcoding. Free and open source under the GNU AGPL v3: "
-                "github.com/LexLongcoding/TrunkRattler. Built with JUCE. Fonts: Sedgwick Ave and Sedgwick Ave Display "
+                "github.com/LexLongcoding/TrunkRattler. Built with JUCE. Fonts: Archivo Black (Omnibus-Type), Sedgwick Ave "
                 "(Kevin Burke, Luke Swart), Michroma (Vernon Adams), Share Tech Mono (Carrois Apostrophe), all under the SIL Open Font License 1.1. "
                 "The car is an original drawing of a generic sedan, not any particular model. VST is a trademark of Steinberg Media Technologies GmbH."))
     doc.build(st)

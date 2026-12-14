@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 
-// The street scene: a brick wall with the graffiti title, a parking lot, and an ordinary early-2000s
+// The street scene: a brick wall with the iced-out title, a parking lot, and an ordinary early-2000s
 // four-door sedan whose trunk lid, license plate and body shake with the audio.
 //
 // Performance: the car is pre-rendered into three images (body, trunk lid, plate) whenever the
@@ -9,7 +9,7 @@
 // so the cost per frame is tiny and nothing is drawn when the car is still.
 namespace scene
 {
-// Draws the static backdrop (sky, wall, graffiti, asphalt) into the top kSceneH pixels of the canvas.
+// Draws the static backdrop (sky, wall, title, asphalt) into the top kSceneH pixels of the canvas.
 void drawBackdrop (juce::Graphics&, float width);
 constexpr float kSceneH = 392.0f;
 
@@ -30,8 +30,8 @@ public:
 
     void setRenderScale (float s);   // physical pixels per canvas pixel (for crisp cached images)
 
-    // The car's own coordinate system: 0..700 wide, ground at y = 200.
-    static constexpr float kOx = 100.0f, kOy = 22.0f;
+    // The car's own coordinate system: about 650 wide, ground at y = 200, roof near y = 0.
+    static constexpr float kOx = 128.0f, kOy = 46.0f;
 
 private:
     void renderImages();

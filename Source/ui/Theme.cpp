@@ -9,10 +9,10 @@ static Assets* liveAssets = nullptr;   // message thread only
 
 Assets::Assets()
 {
-    tag  = Typeface::createSystemTypefaceFor (BinaryData::SedgwickAveDisplayRegular_ttf, BinaryData::SedgwickAveDisplayRegular_ttfSize);
     hand = Typeface::createSystemTypefaceFor (BinaryData::SedgwickAveRegular_ttf, BinaryData::SedgwickAveRegular_ttfSize);
     tech = Typeface::createSystemTypefaceFor (BinaryData::MichromaRegular_ttf, BinaryData::MichromaRegular_ttfSize);
     mono = Typeface::createSystemTypefaceFor (BinaryData::ShareTechMonoRegular_ttf, BinaryData::ShareTechMonoRegular_ttfSize);
+    bling = Typeface::createSystemTypefaceFor (BinaryData::ArchivoBlackRegular_ttf, BinaryData::ArchivoBlackRegular_ttfSize);
     liveAssets = this;
 }
 
@@ -24,7 +24,7 @@ static Font fontFrom (Typeface::Ptr t, float h, int fallbackStyle)
     if (t != nullptr) return Font (FontOptions (t).withHeight (h));
     return Font (FontOptions (h, fallbackStyle));
 }
-Font tagFont (float h)  { return fontFrom (assets() ? assets()->tag : nullptr, h, Font::bold); }
+Font blingFont (float h) { return fontFrom (assets() ? assets()->bling : nullptr, h, Font::bold); }
 Font handFont (float h) { return fontFrom (assets() ? assets()->hand : nullptr, h, Font::bold); }
 Font techFont (float h) { return fontFrom (assets() ? assets()->tech : nullptr, h, Font::plain); }
 Font monoFont (float h)
@@ -33,65 +33,139 @@ Font monoFont (float h)
     return Font (FontOptions (Font::getDefaultMonospacedFontName(), h, Font::plain));
 }
 
-// ------------------------------------------------------------------ graffiti
-void graffitiText (Graphics& g, const String& text, Rectangle<float> area, float height, float slant)
+// ------------------------------------------------------------------ bling
+namespace
+{
+Path archPath (const Path& src, float arch)
+{
+    // bend the baseline so the ends hang lower, like a pendant on a chain
+    const auto b = src.getBounds();
+    const float cx = b.getCentreX(), hw = b.getWidth() * 0.5f;
+    auto warp = [&] (float x, float y) { const float n = (x - cx) / hw; return Point<float> (x, y + arch * n * n); };
+    Path out;
+    for (PathFlatteningIterator it (src, {}, 0.25f); it.next();)
+    {
+        if (it.subPathIndex == 0) out.startNewSubPath (warp (it.x1, it.y1));
+        out.lineTo (warp (it.x2, it.y2));
+        if (it.closesSubPath) out.closeSubPath();
+    }
+    out.setUsingNonZeroWinding (src.isUsingNonZeroWinding());
+    return out;
+}
+
+ColourGradient chromeGradient (Rectangle<float> b)
+{
+    ColourGradient c (Colours::white, 0, b.getY(), Colour (0xff4d545e), 0, b.getBottom(), false);
+    c.addColour (0.22, Colour (0xff7c8592));
+    c.addColour (0.42, Colour (0xfff6f9fc));
+    c.addColour (0.55, Colour (0xff3a4048));
+    c.addColour (0.72, Colour (0xffd5dce5));
+    c.addColour (0.88, Colour (0xff8c95a1));
+    return c;
+}
+
+void sparkle (Graphics& g, float x, float y, float size)
+{
+    g.setColour (Colours::white.withAlpha (0.25f));
+    g.fillEllipse (x - size * 0.35f, y - size * 0.35f, size * 0.7f, size * 0.7f);
+    g.setColour (Colours::white);
+    Path star;
+    star.startNewSubPath (x - size, y); star.quadraticTo (x, y, x, y - size); star.quadraticTo (x, y, x + size, y);
+    star.quadraticTo (x, y, x, y + size); star.quadraticTo (x, y, x - size, y); star.closeSubPath();
+    g.fillPath (star);
+    g.setColour (Colours::white.withAlpha (0.7f));
+    const float d = size * 0.45f;
+    g.drawLine (x - d, y - d, x + d, y + d, 0.8f);
+    g.drawLine (x - d, y + d, x + d, y - d, 0.8f);
+}
+
+} // namespace
+
+void blingText (Graphics& g, const String& text, Rectangle<float> area)
 {
     GlyphArrangement ga;
-    ga.addLineOfText (tagFont (height), text, 0, 0);
+    ga.addLineOfText (blingFont (100.0f), text, 0, 0);
     Path p;
     ga.createPath (p);
     auto b = p.getBounds();
-    p.applyTransform (AffineTransform::translation (-b.getX(), -b.getY()).sheared (-slant, 0.0f));
-    b = p.getBounds();
     const float s = jmin (area.getWidth() / b.getWidth(), area.getHeight() / b.getHeight());
     p.applyTransform (AffineTransform::translation (-b.getX(), -b.getY()).scaled (s)
-                          .translated (area.getCentreX() - b.getWidth() * s * 0.5f, area.getCentreY() - b.getHeight() * s * 0.5f));
+                          .translated (area.getCentreX() - b.getWidth() * s * 0.5f, area.getY()));
+    p = archPath (p, area.getHeight() * 0.10f);
     b = p.getBounds();
+    Random rnd (24);
 
-    Random rnd (2001);
-    // overspray haze
-    for (int i = 0; i < 900; ++i)
+    // soft shadow on the wall
+    for (int k = 0; k < 6; ++k)
     {
-        const float x = b.getX() - 14 + rnd.nextFloat() * (b.getWidth() + 28), y = b.getY() - 12 + rnd.nextFloat() * (b.getHeight() + 24);
-        g.setColour ((rnd.nextBool() ? sprayPink : iceBlue).withAlpha (0.05f + 0.07f * rnd.nextFloat()));
-        g.fillEllipse (x, y, 1.6f, 1.6f);
+        g.setColour (Colours::black.withAlpha (0.10f));
+        g.fillPath (p, AffineTransform::translation (3.0f + (float) k, 12.0f + (float) k * 1.5f));
     }
 
-    // drips: find letter bottoms by scanning up from below the text
-    Path drips;
-    for (int i = 0; i < 16; ++i)
+    // 3D edge: stacked silver, then glitter on the visible side
+    const int depth = 9;
+    for (int k = depth; k >= 1; --k)
     {
-        const float x = b.getX() + 10 + rnd.nextFloat() * (b.getWidth() - 20);
-        float y = b.getBottom();
-        while (y > b.getY() + b.getHeight() * 0.4f && ! p.contains (x, y)) y -= 1.0f;
-        if (! p.contains (x, y)) continue;
-        const float len = 8.0f + rnd.nextFloat() * rnd.nextFloat() * 46.0f, w = 2.2f + rnd.nextFloat() * 2.4f;
-        drips.addRoundedRectangle (x - w * 0.5f, y - 3, w, len, w * 0.5f);
-        drips.addEllipse (x - w * 0.75f, y + len - w * 1.2f, w * 1.5f, w * 1.7f);
+        g.setColour (Colour (0xff9aa2ad).interpolatedWith (Colour (0xff3d424a), (float) k / (float) depth));
+        g.fillPath (p, AffineTransform::translation ((float) k * 0.35f, (float) k));
+    }
+    for (int i = 0; i < 2600; ++i)
+    {
+        const float x = b.getX() + rnd.nextFloat() * (b.getWidth() + 4.0f), y = b.getY() + rnd.nextFloat() * (b.getHeight() + (float) depth + 2.0f);
+        if (p.contains (x, y)) continue;
+        bool side = false;
+        for (int k = 1; k <= depth && ! side; k += 2) side = p.contains (x - (float) k * 0.35f, y - (float) k);
+        if (! side) continue;
+        g.setColour (Colours::white.withAlpha (0.25f + 0.6f * rnd.nextFloat() * rnd.nextFloat()));
+        g.fillRect (x, y, 1.0f, 1.0f);
     }
 
-    // 3D drop in pink
-    for (int k = 9; k >= 1; --k)
+    // chrome rim with a dark outer edge
+    g.setColour (Colour (0xff0e1013));
+    g.strokePath (p, PathStrokeType (9.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setGradientFill (chromeGradient (b));
+    g.strokePath (p, PathStrokeType (6.5f, PathStrokeType::curved, PathStrokeType::rounded));
+
+    // pave face: dark setting full of tiny stones, in shimmering horizontal bands
     {
-        g.setColour (sprayPink.darker (0.15f + 0.05f * (float) k));
-        g.fillPath (p, AffineTransform::translation ((float) k * 0.8f, (float) k * 0.9f));
+        Graphics::ScopedSaveState save (g);
+        g.reduceClipRegion (p);
+        g.setColour (Colour (0xff23272d));
+        g.fillPath (p);
+        const float sp = 3.6f;
+        int row = 0;
+        for (float y = b.getY() + 1.5f; y < b.getBottom(); y += sp, ++row)
+        {
+            const float band = 0.5f + 0.5f * std::sin ((y - b.getY()) * 0.32f);
+            for (float x = b.getX() + ((row % 2) ? sp * 0.5f : 0.0f); x < b.getRight(); x += sp)
+            {
+                if (! p.contains (x, y)) continue;
+                const float v = jlimit (0.0f, 1.0f, 0.25f + 0.6f * band + 0.35f * (rnd.nextFloat() - 0.5f));
+                g.setColour (Colour (0xff59606b).interpolatedWith (Colour (0xfff3f7ff), v));
+                g.fillEllipse (x - 1.25f, y - 1.25f, 2.5f, 2.5f);
+                if (v > 0.85f && rnd.nextFloat() < 0.35f)
+                {
+                    g.setColour (Colours::white);
+                    g.fillEllipse (x - 0.6f, y - 0.9f, 1.0f, 1.0f);
+                }
+            }
+        }
+        // inner bevel: a dark inner line and a bright lip catching the light
+        g.setColour (Colour (0xff15181c));
+        g.strokePath (p, PathStrokeType (3.2f));
+        g.setColour (Colours::white.withAlpha (0.35f));
+        g.strokePath (p, PathStrokeType (1.2f), AffineTransform::translation (1.4f, 1.6f));
     }
-    // fat black outline
-    g.setColour (Colour (0xff050507));
-    g.strokePath (p, PathStrokeType (7.0f, PathStrokeType::curved, PathStrokeType::rounded));
-    g.strokePath (drips, PathStrokeType (5.0f, PathStrokeType::curved, PathStrokeType::rounded));
-    // fill: white hot top fading to ice blue and electric blue
-    ColourGradient fill (Colours::white, 0, b.getY(), Colour (0xff2a62ff), 0, b.getBottom() + 30, false);
-    fill.addColour (0.45, iceBlue);
-    g.setGradientFill (fill);
-    g.fillPath (p);
-    g.fillPath (drips);
-    // a few highlight flecks
-    g.setColour (Colours::white.withAlpha (0.85f));
-    for (int i = 0; i < 12; ++i)
+
+    // sparkles on the rim
+    for (int i = 0, placed = 0; i < 400 && placed < 9; ++i)
     {
-        const float x = b.getX() + rnd.nextFloat() * b.getWidth(), y = b.getY() + rnd.nextFloat() * b.getHeight() * 0.45f;
-        if (p.contains (x, y) && p.contains (x + 6, y + 2)) g.drawLine (x, y + 3, x + 5, y, 2.0f);
+        const float x = b.getX() + rnd.nextFloat() * b.getWidth(), y = b.getY() + rnd.nextFloat() * b.getHeight() * 0.6f;
+        if (p.contains (x, y) && ! p.contains (x + 4.0f, y - 4.0f))
+        {
+            sparkle (g, x + 2.0f, y - 2.0f, 4.0f + 5.0f * rnd.nextFloat());
+            ++placed;
+        }
     }
 }
 

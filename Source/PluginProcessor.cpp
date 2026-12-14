@@ -105,12 +105,63 @@ void TrunkRattlerProcessor::handleAsyncUpdate()
 void TrunkRattlerProcessor::applyProgram (int i)
 {
     currentProgram = i;
+    apvts.state.setProperty ("userPreset", "", nullptr);
     for (auto* param : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (param))
             rp->setValueNotifyingHost (rp->getDefaultValue());
     for (auto& [id, value] : factoryPresets()[(size_t) i].values)
         if (auto* rp = apvts.getParameter (id))
             rp->setValueNotifyingHost (rp->convertTo0to1 (value));
+}
+
+// ------------------------------------------------------------------ user presets
+juce::File TrunkRattlerProcessor::userPresetFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("LexLongcoding").getChildFile ("Trunk Rattler").getChildFile ("Presets");
+}
+
+juce::Array<juce::File> TrunkRattlerProcessor::userPresetFiles() const
+{
+    auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.trpreset");
+    files.sort();
+    return files;
+}
+
+bool TrunkRattlerProcessor::saveUserPreset (const juce::String& rawName)
+{
+    const auto name = juce::File::createLegalFileName (rawName.trim()).substring (0, 40);
+    if (name.isEmpty()) return false;
+    const auto dir = userPresetFolder();
+    if (! dir.createDirectory()) return false;
+    juce::XmlElement xml ("TRUNKRATTLERPRESET");
+    xml.setAttribute ("name", name);
+    xml.setAttribute ("version", 1);
+    for (auto* param : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (param))
+        {
+            auto* e = xml.createNewChildElement ("PARAM");
+            e->setAttribute ("id", rp->getParameterID());
+            e->setAttribute ("value", rp->convertFrom0to1 (rp->getValue()));
+        }
+    if (! xml.writeTo (dir.getChildFile (name + ".trpreset"))) return false;
+    apvts.state.setProperty ("userPreset", name, nullptr);
+    return true;
+}
+
+bool TrunkRattlerProcessor::loadUserPreset (const juce::File& f)
+{
+    auto xml = juce::XmlDocument::parse (f);
+    if (xml == nullptr || ! xml->hasTagName ("TRUNKRATTLERPRESET")) return false;
+    // parameters not in the file go back to their defaults
+    for (auto* param : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (param))
+            rp->setValueNotifyingHost (rp->getDefaultValue());
+    for (auto* e : xml->getChildWithTagNameIterator ("PARAM"))
+        if (auto* rp = apvts.getParameter (e->getStringAttribute ("id")))
+            rp->setValueNotifyingHost (rp->convertTo0to1 ((float) e->getDoubleAttribute ("value")));
+    apvts.state.setProperty ("userPreset", xml->getStringAttribute ("name", f.getFileNameWithoutExtension()), nullptr);
+    return true;
 }
 
 // ------------------------------------------------------------------ state

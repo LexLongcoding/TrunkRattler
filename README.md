@@ -1,6 +1,6 @@
 # Trunk Rattler
 
-**Bass you can feel from the curb.** An audio plug-in that makes any track sound like it is coming out of a car with an
+An audio plug-in that makes any track sound like it is coming out of a car with an
 outrageous subwoofer installation, heard from the outside: deep sub-bass pressure, an overloaded amp, speaker breakup,
 loose trunk panels, chattering trim and a license plate buzzing on its last bolt.
 
@@ -38,6 +38,7 @@ Signal flow: **input -> sub pressure -> amp -> trunk rattle -> cabin vibration -
 
 **10 presets:** Factory Bump, Parking Lot Party, Cruise By, Blown Twelves, License To Rattle, Trunk Full Of Junk,
 Next Lane Over, Subtle Thump (mix-bus friendly), Two-Door Tin Can, SPL Competition.
+Save your own with the **SAVE** button; click the preset name on the display to load, delete or find them.
 
 **Level safety:** loudness compensation keeps the presets near the input level, an infrasonic filter keeps useless
 low end out, and a 1.5 ms look-ahead limiter (reported as latency) keeps every output sample at or below -1 dBFS.

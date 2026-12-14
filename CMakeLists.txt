@@ -59,7 +59,7 @@ target_include_directories(TrunkRattler PRIVATE Source)
 
 # Embedded fonts (SIL Open Font License 1.1, see Resources/Fonts)
 juce_add_binary_data(TrFonts SOURCES
-    Resources/Fonts/SedgwickAveDisplay-Regular.ttf
+    Resources/Fonts/ArchivoBlack-Regular.ttf
     Resources/Fonts/SedgwickAve-Regular.ttf
     Resources/Fonts/Michroma-Regular.ttf
     Resources/Fonts/ShareTechMono-Regular.ttf)

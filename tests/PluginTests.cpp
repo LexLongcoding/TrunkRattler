@@ -102,6 +102,25 @@ int main (int argc, char** argv)
            && ! (bool) proc2.apvts.state.getProperty ("shake", true), "state round trip (parameters, program, shake switch)");
     proc.apvts.state.setProperty ("shake", true, nullptr);
 
+    // user presets: save, change, load back, delete
+    {
+        proc.loadFactoryPreset (3);
+        proc.apvts.getParameter ("buzz")->setValueNotifyingHost (0.777f);
+        const juce::String nm = "ZZ Test Preset " + juce::String (juce::Random::getSystemRandom().nextInt (100000));
+        check (proc.saveUserPreset (nm) && proc.currentUserPreset() == nm, "user preset saved");
+        const auto f = TrunkRattlerProcessor::userPresetFolder().getChildFile (nm + ".trpreset");
+        check (proc.userPresetFiles().contains (f), "user preset listed");
+        proc.loadFactoryPreset (0);
+        check (proc.currentUserPreset().isEmpty() && std::abs (proc.apvts.getParameter ("buzz")->getValue() - 0.35f) < 1e-3f, "factory preset clears the user preset");
+        check (proc.loadUserPreset (f) && std::abs (proc.apvts.getParameter ("buzz")->getValue() - 0.777f) < 1e-3f
+               && std::abs (proc.apvts.getParameter ("woof")->getValue() - 0.80f) < 1e-3f && proc.currentUserPreset() == nm, "user preset loads back exactly");
+        juce::MemoryBlock m2; proc.getStateInformation (m2);
+        TrunkRattlerProcessor p3; p3.setStateInformation (m2.getData(), (int) m2.getSize());
+        check (p3.currentUserPreset() == nm, "user preset name restored with the project");
+        f.deleteFile();
+        proc.loadFactoryPreset (0);
+    }
+
     // editor screenshots
     {
         struct Shot { const char* file; int program; float scale; float level; };
@@ -109,7 +128,7 @@ int main (int argc, char** argv)
                                { "editor_spl.png", 9, 1.0f, 0.9f }, { "editor_idle.png", 7, 1.0f, 0.0f } };
         for (auto& s : shots)
         {
-            proc.setCurrentProgram (s.program);
+            proc.loadFactoryPreset (s.program);
             std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
             auto* e = dynamic_cast<TrunkRattlerEditor*> (ed.get());
             e->animateWhenHidden = true;

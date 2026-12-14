@@ -26,6 +26,8 @@ private:
     void renderBackground();
     void layoutCanvas();
     void showPresetMenu();
+    void showSaveDialog();
+    std::unique_ptr<juce::AlertWindow> saveDialog;
     bool shakeEnabled() const { return (bool) proc.apvts.state.getProperty ("shake", true); }
 
     theme::Assets::Holder assets;   // first: fonts outlive everything that draws with them
@@ -50,7 +52,7 @@ private:
     };
     std::vector<Knob> knobs;
     juce::OwnedArray<juce::TextButton> presetButtons;
-    juce::TextButton seekDown { "<<" }, seekUp { ">>" }, shakeButton { "SHAKE" };
+    juce::TextButton seekDown { "<<" }, seekUp { ">>" }, saveButton { "SAVE" }, shakeButton { "SHAKE" };
 
     juce::Image background;
     float bgScale = 1.0f;

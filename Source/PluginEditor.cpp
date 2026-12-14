@@ -87,18 +87,20 @@ TrunkRattlerEditor::TrunkRattlerEditor (TrunkRattlerProcessor& p)
     {
         auto* b = presetButtons.add (new TextButton (String (i + 1)));
         b->setTooltip (proc.getProgramName (i));
-        b->onClick = [this, i] { proc.setCurrentProgram (i); touchedId = {}; };
+        b->onClick = [this, i] { proc.loadFactoryPreset (i); touchedId = {}; };
         canvas.addAndMakeVisible (b);
     }
-    seekDown.onClick = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() + proc.getNumPrograms() - 1) % proc.getNumPrograms()); touchedId = {}; };
-    seekUp.onClick   = [this] { proc.setCurrentProgram ((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); touchedId = {}; };
+    seekDown.onClick = [this] { proc.loadFactoryPreset ((proc.getCurrentProgram() + proc.getNumPrograms() - (proc.currentUserPreset().isEmpty() ? 1 : 0)) % proc.getNumPrograms()); touchedId = {}; };
+    seekUp.onClick   = [this] { proc.loadFactoryPreset ((proc.getCurrentProgram() + (proc.currentUserPreset().isEmpty() ? 1 : 0)) % proc.getNumPrograms()); touchedId = {}; };
     seekDown.setTooltip ("Previous preset");
     seekUp.setTooltip ("Next preset");
     shakeButton.setTooltip ("Turn the car animation on or off");
     shakeButton.setClickingTogglesState (true);
     shakeButton.setToggleState (shakeEnabled(), dontSendNotification);
     shakeButton.onClick = [this] { proc.apvts.state.setProperty ("shake", shakeButton.getToggleState(), nullptr); };
-    for (auto* b : { &seekDown, &seekUp, &shakeButton }) canvas.addAndMakeVisible (b);
+    saveButton.setTooltip ("Save the current settings as a user preset");
+    saveButton.onClick = [this] { showSaveDialog(); };
+    for (auto* b : { &seekDown, &seekUp, &saveButton, &shakeButton }) canvas.addAndMakeVisible (b);
 
     layoutCanvas();
 
@@ -120,19 +122,20 @@ TrunkRattlerEditor::~TrunkRattlerEditor()
 void TrunkRattlerEditor::layoutCanvas()
 {
     canvas.setBounds (0, 0, kW, kH);
-    car.setBounds (60, 150, 900, 245);
+    car.setBounds (60, 126, 900, 272);
     display.setBounds (kDisplay);
     for (int i = 0; i < kNumKnobs; ++i)
     {
         auto box = knobDef (i).box;
         knobs[(size_t) i].slider->setBounds (knobDef (i).big ? box.withTrimmedBottom (22) : box);
     }
-    const int bx = kDisplay.getX(), bw = kDisplay.getWidth();
-    seekDown.setBounds (bx, kButtonsY, 44, 30);
-    seekUp.setBounds (bx + bw - 44, kButtonsY, 44, 30);
-    const float pw = (float) (bw - 96) / (float) presetButtons.size();
+    const int bx = kDisplay.getX(), bw = kDisplay.getWidth() - 64;
+    seekDown.setBounds (bx, kButtonsY, 40, 30);
+    seekUp.setBounds (bx + bw - 40, kButtonsY, 40, 30);
+    saveButton.setBounds (kDisplay.getRight() - 58, kButtonsY, 58, 30);
+    const float pw = (float) (bw - 88) / (float) presetButtons.size();
     for (int i = 0; i < presetButtons.size(); ++i)
-        presetButtons[i]->setBounds (roundToInt ((float) bx + 48.0f + pw * (float) i), kButtonsY, roundToInt (pw) - 4, 30);
+        presetButtons[i]->setBounds (roundToInt ((float) bx + 44.0f + pw * (float) i), kButtonsY, roundToInt (pw) - 4, 30);
     shakeButton.setBounds (kW - 92, 336, 76, 24);
 }
 
@@ -242,13 +245,60 @@ void TrunkRattlerEditor::renderBackground()
 void TrunkRattlerEditor::showPresetMenu()
 {
     PopupMenu m;
+    const auto user = proc.currentUserPreset();
+    m.addSectionHeader ("FACTORY");
     for (int i = 0; i < proc.getNumPrograms(); ++i)
-        m.addItem (i + 1, String (i + 1).paddedLeft ('0', 2) + "  " + proc.getProgramName (i), true, i == proc.getCurrentProgram());
+        m.addItem (i + 1, String (i + 1).paddedLeft ('0', 2) + "  " + proc.getProgramName (i), true, user.isEmpty() && i == proc.getCurrentProgram());
+    const auto files = proc.userPresetFiles();
+    m.addSectionHeader ("USER");
+    if (files.isEmpty()) m.addItem (-1, "(none yet - use SAVE)", false);
+    for (int i = 0; i < files.size(); ++i)
+        m.addItem (1000 + i, files[i].getFileNameWithoutExtension(), true, files[i].getFileNameWithoutExtension() == user);
+    m.addSeparator();
+    m.addItem (502, "Save current settings...", true, false);
+    m.addItem (503, "Delete user preset \"" + user + "\"", user.isNotEmpty(), false);
+    m.addItem (504, "Show presets folder", true, false);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (display).withParentComponent (nullptr),
-                     [safe = Component::SafePointer<TrunkRattlerEditor> (this)] (int r)
+                     [safe = Component::SafePointer<TrunkRattlerEditor> (this), files] (int r)
                      {
-                         if (safe != nullptr && r > 0) { safe->proc.setCurrentProgram (r - 1); safe->touchedId = {}; }
+                         if (safe == nullptr || r == 0) return;
+                         auto& pr = safe->proc;
+                         if (r >= 1000 && r - 1000 < files.size()) pr.loadUserPreset (files[r - 1000]);
+                         else if (r == 502) { safe->showSaveDialog(); return; }
+                         else if (r == 503)
+                         {
+                             pr.userPresetFolder().getChildFile (pr.currentUserPreset() + ".trpreset").moveToTrash();
+                             pr.apvts.state.setProperty ("userPreset", "", nullptr);
+                         }
+                         else if (r == 504)
+                         {
+                             pr.userPresetFolder().createDirectory();
+                             pr.userPresetFolder().startAsProcess();
+                         }
+                         else if (r >= 1 && r <= pr.getNumPrograms()) pr.loadFactoryPreset (r - 1);
+                         safe->touchedId = {};
                      });
+}
+
+void TrunkRattlerEditor::showSaveDialog()
+{
+    saveDialog = std::make_unique<AlertWindow> ("Save preset", "Name for this preset:", MessageBoxIconType::NoIcon, this);
+    const auto current = proc.currentUserPreset();
+    saveDialog->addTextEditor ("name", current.isNotEmpty() ? current : String ("MY PRESET"));
+    saveDialog->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
+    saveDialog->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    saveDialog->enterModalState (true, ModalCallbackFunction::create ([safe = Component::SafePointer<TrunkRattlerEditor> (this)] (int r)
+    {
+        if (safe == nullptr) return;
+        if (r == 1 && safe->saveDialog != nullptr)
+        {
+            const auto name = safe->saveDialog->getTextEditorContents ("name").trim();
+            if (! safe->proc.saveUserPreset (name))
+                AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Save preset", "Could not save \"" + name + "\".");
+            safe->touchedId = {};
+        }
+        safe->saveDialog.reset();
+    }), false);
 }
 
 void TrunkRattlerEditor::timerCallback()
@@ -290,7 +340,9 @@ void TrunkRattlerEditor::refresh (float dt)
 
     Display::State ds;
     ds.program = proc.getCurrentProgram();
-    ds.presetName = proc.getProgramName (ds.program);
+    const auto userName = proc.currentUserPreset();
+    ds.user = userName.isNotEmpty();
+    ds.presetName = ds.user ? userName.toUpperCase() : proc.getProgramName (ds.program);
     if (touchedId.isNotEmpty())
     {
         const bool dragging = std::any_of (knobs.begin(), knobs.end(), [this] (const Knob& k) { return touchedId == k.id && k.slider->isMouseButtonDown(); });
@@ -313,8 +365,8 @@ void TrunkRattlerEditor::refresh (float dt)
     display.setState (ds);
 
     for (int i = 0; i < presetButtons.size(); ++i)
-        if (presetButtons[i]->getToggleState() != (i == ds.program))
-            presetButtons[i]->setToggleState (i == ds.program, dontSendNotification);
+        if (presetButtons[i]->getToggleState() != (! ds.user && i == ds.program))
+            presetButtons[i]->setToggleState (! ds.user && i == ds.program, dontSendNotification);
 
     if (! test)
     {
