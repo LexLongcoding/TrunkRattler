@@ -162,6 +162,33 @@ int main (int argc, char** argv)
         check (ratio > 12.0f, buf);
     }
 
+    // no hiss: with a bass-only input, the plug-in must not inject noticeable energy above 5 kHz
+    // (from outside a car the body soaks up the top end)
+    {
+        bool ok = true; float worst = -200;
+        for (auto& pr : presets)
+        {
+            trk::RattleEngine eng; eng.prepare (sr, 512); eng.setParams (presetParams (pr));
+            std::vector<float> l ((size_t) (sr * 5)); double ph = 0;
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                const double t = i / sr, ib = std::fmod (t, 0.6667);
+                ph += 2.0 * trk::kPi * (45 + 110 * std::exp (-ib * 30)) / sr;
+                l[i] = (float) (0.55 * std::sin (ph) * std::exp (-ib * 3) + 0.3 * std::sin (2.0 * trk::kPi * 43.65 * t));
+            }
+            auto r = l;
+            for (size_t i = 0; i < l.size(); i += 512) eng.process (l.data() + i, r.data() + i, (int) std::min<size_t> (512, l.size() - i));
+            trk::Svf a, b; a.set (5000.0f, 0.7071f, sr); b.set (5000.0f, 0.7071f, sr);
+            double hf = 0, tot = 0;
+            for (size_t i = (size_t) sr; i < l.size(); ++i) { a.tick (l[i]); b.tick (a.hp); hf += (double) b.hp * b.hp; tot += (double) l[i] * l[i]; }
+            const float rel = 10.0f * std::log10 ((float) (hf / tot) + 1e-20f);
+            worst = std::max (worst, rel);
+            if (rel > -50.0f) { ok = false; std::printf ("  %s: %.1f dB above 5 kHz\n", pr.name, rel); }
+        }
+        char buf[120]; std::snprintf (buf, sizeof buf, "no injected hiss above 5 kHz on bass-only input (worst preset %.1f dB)", worst);
+        check (ok, buf);
+    }
+
     // silence in, silence out (no self-oscillation or noise floor from the rattle bank)
     {
         trk::RattleEngine eng; eng.prepare (sr, 512);

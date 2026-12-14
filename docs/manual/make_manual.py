@@ -229,8 +229,9 @@ def build():
                                    "High: every single bass cycle slaps the panels, and their pitch rises as they are pushed harder."],
         ["TRUNK SIZE", "0-100 %", "50 %", "The enclosure: from a tiny COUPE (higher, tighter, boxier) through COMPACT and SEDAN to FULL SIZE "
                                          "(lower crossover, deeper port resonance, lower panel modes)."],
-        ["DISTANCE", "0-100 %", "30 %", "Perspective: from right beside the car to down the street. The car body filters the music "
-                                       "(the highs go first), a ground reflection appears and the stereo image narrows. "
+        ["DISTANCE", "0-100 %", "30 %", "Perspective: from right beside the car to down the street. Even close up you are outside the car, "
+                                       "so the body already filters out the top end; further away the music gets duller still, "
+                                       "a ground reflection appears and the stereo image narrows. "
                                        "The bass and the rattles on the outside of the car carry further than the music."],
         ["MIX", "0-100 %", "100 %", "Dry / wet. Lower it for parallel processing on a bus or full mix."],
         ["WIDTH", "0-200 %", "100 %", "Stereo image of the processed sound (0 % = mono, 200 % = extra wide). The sub is always mono."],
@@ -247,7 +248,7 @@ def build():
         ["AMP", "Music plus sub into a pumping compressor, drive, asymmetric clipping, rail clipping and voice-coil rub (CLIP)."],
         ["TRUNK RATTLE", "A low-frequency envelope follower and the sub waveform itself open a gate each time the panels lift off; the gate excites banks of tuned resonators and noise (RATTLE, FLEX)."],
         ["CABIN VIBRATION", "A metallic buzz that follows the cone, and stiff, high-Q license-plate modes struck by each panel slap (BUZZ)."],
-        ["DISTANCE", "Car-body low-pass, ground reflection and image narrowing (DISTANCE)."],
+        ["DISTANCE", "Steep car-body low-pass (24 dB/octave, about 4 kHz close up down to 600 Hz far away), ground reflection and image narrowing (DISTANCE)."],
         ["OUTPUT MIXER", "Dry/wet, stereo width, loudness compensation, output trim, then the safety stage."],
     ], [1.25 * inch, cw - 1.25 * inch]))
     st.append(P("The rattle sources", "h3"))
@@ -256,8 +257,8 @@ def build():
         ["45-70 Hz", "Trunk panels and large body cavities: a boom that swells with the sub", "RATTLE, TRUNK SIZE"],
         ["80-120 Hz", "License plate and loose metal hardware flapping on their bolts", "BUZZ"],
         ["150-250 Hz", "Interior plastic trim and smaller panels (plus a few smaller pieces higher up)", "RATTLE, TRUNK SIZE"],
-        ["0.6-3 kHz", "Metallic plate ring and the buzzing contact that follows the cone", "BUZZ"],
-        ["3-6 kHz", "Speaker grille and fine mechanical chatter", "RATTLE + BUZZ"],
+        ["0.5-2.5 kHz", "Metallic plate ring and the buzzing contact that follows the cone", "BUZZ"],
+        ["1.5-2 kHz", "Speaker grille and fine mechanical chatter", "RATTLE + BUZZ"],
     ], [0.95 * inch, cw - 2.35 * inch, 1.4 * inch]))
     st.append(P("Left and right use slightly different panels, so the rattle has a natural width.", "note"))
 
@@ -314,7 +315,7 @@ def build():
         ["PROBLEM", "TRY THIS"],
         ["No rattle at all", "The rattles are driven by bass. Feed it something with low end, raise WOOF and RATTLE, or lower TRUNK SIZE."],
         ["Too much low end on a mix", "Lower WOOF, or MIX. Try preset 8."],
-        ["Sounds dull", "Lower DISTANCE: far away, the car body filters the highs on purpose."],
+        ["Sounds dull", "That is the car body: from outside a car you hear almost no top end. Lower DISTANCE, or lower MIX to blend the original highs back in."],
         ["Plugin not found (macOS)", "Remove the quarantine flag (see Install) and rescan. Logic uses the .component (AU)."],
         ["Window too big or small", "Drag the bottom-right corner. The window scales from 60 % to 200 %."],
     ], [1.75 * inch, cw - 1.75 * inch]))

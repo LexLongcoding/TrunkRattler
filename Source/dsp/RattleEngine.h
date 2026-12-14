@@ -158,12 +158,12 @@ public:
 
     void reset()
     {
-        for (auto* f : { &subLp1, &subLp2, &grill, &buzzBp1, &buzzBp2, &rubHp })
+        for (auto* f : { &subLp1, &subLp2, &grill, &slapLp, &buzzBp1, &buzzBp2, &rubHp })
             f->reset();
         for (int c = 0; c < 2; ++c)
         {
             panel[c].reset(); plateLo[c].reset(); plateHi[c].reset(); trim[c].reset();
-            bodyLp1[c].reset(); bodyLp2[c].reset(); rattleLp[c].reset(); dcHp[c].reset();
+            bodyLp1[c].reset(); bodyLp2[c].reset(); rattleLp[c].reset(); rattleLp2[c].reset(); exLp[c].reset(); exLp2[c].reset(); dcHp[c].reset();
             std::fill (la[c].begin(), la[c].end(), 0.0f);
             std::fill (groundBuf[c].begin(), groundBuf[c].end(), 0.0f);
             boxPeak[c].reset(); infra[c].reset(); subHp[c].reset();
@@ -220,7 +220,8 @@ public:
             // blown cone: when excursion nears the limit the voice coil rubs
             const float exc = std::max (std::abs (al), std::abs (ar));
             const float rubAmt = std::max (0.0f, exc - lerp (0.9f, 0.45f, clp)) * clp * 1.6f;
-            const float rub = rubHp.tick (rngC.next()) * rubAmt;
+            rubHp.tick (rngC.next());
+            const float rub = rubHp.bp * rubAmt * 0.8f;               // voice-coil rub: a gritty midrange buzz
             const float makeup = dbToGain (-clp * 4.0f) / (1.0f + 0.04f * (drive - 1.0f));
             al = (al + rub) * makeup; ar = (ar + rub * 0.9f) * makeup;
 
@@ -235,12 +236,16 @@ public:
             const float gate = std::max (0.0f, drv - gthr) / (1.0f - gthr + 1.0e-3f);
             gateEnv += (gate - gateEnv) * (gate > gateEnv ? 0.05f : 0.0015f);
             gatePk = std::max (gatePk, gate);
-            const float slap = std::max (0.0f, gate - prevGate) * 6.0f;    // impact when a panel lifts off
+            slapLp.tick (std::max (0.0f, gate - prevGate) * 6.0f);          // impact when a panel lifts off (softened)
+            const float slap = slapLp.lp * 1.6f;
             prevGate = gate;
             if (--flickerCount <= 0) { flicker = 0.35f + 0.65f * std::abs (rngC.next()); flickerCount = 40 + (int) (std::abs (rngC.next()) * 160.0f); }
 
             const float g2 = gate * gate;
-            const float nL = rngL.next(), nR = rngR.next();
+            // excitation noise is band-limited: loose parts thud and clatter, they do not hiss
+            exLp[0].tick (rngL.next()); exLp2[0].tick (exLp[0].lp);
+            exLp[1].tick (rngR.next()); exLp2[1].tick (exLp[1].lp);
+            const float nL = exLp2[0].lp * 2.2f, nR = exLp2[1].lp * 2.2f;
             // panels: sympathetic boom (driven by the sub itself, opened by the gate)
             const float boomIn = subN * std::min (1.0f, gateEnv * 2.0f + 0.15f * rat);
             const float pnL = panel[0].tick (boomIn + 0.3f * slap * nL);
@@ -261,15 +266,16 @@ public:
             buzzBp1.tick (sq * subEnv);
             const float buzzSig = buzzBp2.tick (buzzBp1.bp);
 
-            const float rattleL = rat * (pnL * 0.55f + trL * 0.22f) + buz * (plL * 0.10f + buzzSig * 0.9f) + (0.5f * rat + 0.5f * buz) * fine * 0.25f;
-            const float rattleR = rat * (pnR * 0.55f + trR * 0.22f) + buz * (plR * 0.10f + buzzSig * 0.8f) + (0.5f * rat + 0.5f * buz) * fine * 0.22f;
+            const float rattleL = rat * (pnL * 0.55f + trL * 0.22f) + buz * (plL * 0.10f + buzzSig * 0.9f) + (0.5f * rat + 0.5f * buz) * fine * 0.06f;
+            const float rattleR = rat * (pnR * 0.55f + trR * 0.22f) + buz * (plR * 0.10f + buzzSig * 0.8f) + (0.5f * rat + 0.5f * buz) * fine * 0.05f;
 
             // ---------------- DISTANCE: the car body filters the stereo; rattles are on the outside
             bodyLp1[0].tick (al); bodyLp2[0].tick (bodyLp1[0].lp);
             bodyLp1[1].tick (ar); bodyLp2[1].tick (bodyLp1[1].lp);
             const float ml = bodyLp2[0].lp, mr = bodyLp2[1].lp;
-            rattleLp[0].tick (rattleL); rattleLp[1].tick (rattleR);
-            float wl = ml + rattleLp[0].lp * rattleTrim, wr = mr + rattleLp[1].lp * rattleTrim;
+            rattleLp[0].tick (rattleL); rattleLp2[0].tick (rattleLp[0].lp);
+            rattleLp[1].tick (rattleR); rattleLp2[1].tick (rattleLp[1].lp);
+            float wl = ml + rattleLp2[0].lp * rattleTrim, wr = mr + rattleLp2[1].lp * rattleTrim;
             // ground reflection
             {
                 const size_t sz = groundBuf[0].size();
@@ -352,15 +358,19 @@ private:
             trim[c].retune (sc * det, sr);
             plateLo[c].retune (push * det * lerp (1.08f, 0.94f, size), sr);
             plateHi[c].retune (push * (c == 0 ? 1.0f : 1.017f), sr);
-            const float bodyF = lerp (14000.0f, 650.0f, std::pow (dist, 0.7f));
+            // standing outside the car: glass, doors and trunk lid soak up the top end
+            const float bodyF = lerp (4200.0f, 600.0f, std::pow (dist, 0.7f));
             bodyLp1[c].set (bodyF, 0.62f, sr); bodyLp2[c].set (bodyF * 1.15f, 0.62f, sr);
-            rattleLp[c].set (lerp (16000.0f, 4200.0f, dist), 0.7f, sr);
+            const float ratF = lerp (3800.0f, 1700.0f, dist);
+            rattleLp[c].set (ratF, 0.6f, sr); rattleLp2[c].set (ratF * 1.1f, 0.6f, sr);
+            exLp[c].set (lerp (1400.0f, 900.0f, size), 0.6f, sr); exLp2[c].set (lerp (1600.0f, 1000.0f, size), 0.6f, sr);
             dcHp[c].highpass (18.0f, 0.7071f, sr);
         }
-        grill.set (lerp (5200.0f, 3600.0f, size), 1.6f, sr);
-        buzzBp1.set (lerp (1500.0f, 1100.0f, size), 2.5f, sr);
-        buzzBp2.set (lerp (2300.0f, 1700.0f, size), 3.0f, sr);
-        rubHp.set (2200.0f, 0.8f, sr);
+        grill.set (lerp (2100.0f, 1500.0f, size), 1.8f, sr);
+        buzzBp1.set (lerp (1100.0f, 800.0f, size), 2.5f, sr);
+        buzzBp2.set (lerp (1500.0f, 1150.0f, size), 3.0f, sr);
+        rubHp.set (750.0f, 0.9f, sr);
+        slapLp.set (1200.0f, 0.6f, sr);
 
         envAtk = 1.0f - std::exp (-1.0f / (0.002f * sr));
         envRel = 1.0f - std::exp (-1.0f / (lerp (0.25f, 0.045f, flex) * sr));
@@ -386,8 +396,8 @@ private:
         // 80-120 Hz: license plate flapping on its bolts
         const float lf[3] = { 86.0f, 103.0f, 119.0f }, lq[3] = { 16, 18, 20 }, la_[3] = { 0.22f, 0.18f, 0.15f };
         // metallic plate modes (inharmonic, like a thin stamped sheet) - the buzzing license plate
-        const float hf[6] = { 640.0f, 1018.0f, 1371.0f, 1696.0f, 2304.0f, 3071.0f }, hq[6] = { 45, 50, 55, 60, 60, 65 },
-                    ha[6] = { 0.050f, 0.045f, 0.040f, 0.034f, 0.028f, 0.022f };
+        const float hf[6] = { 520.0f, 826.0f, 1113.0f, 1377.0f, 1871.0f, 2493.0f }, hq[6] = { 40, 45, 50, 50, 55, 55 },
+                    ha[6] = { 0.055f, 0.045f, 0.034f, 0.024f, 0.014f, 0.008f };
         for (int c = 0; c < 2; ++c)
         {
             panel[c].configure (pf, pq, pa);
@@ -407,7 +417,7 @@ private:
     Biquad boxPeak[2], infra[2], subHp[2], dcHp[2];
     ModeBank<3> panel[2], plateLo[2];
     ModeBank<6> trim[2], plateHi[2];
-    Svf bodyLp1[2], bodyLp2[2], rattleLp[2];
+    Svf bodyLp1[2], bodyLp2[2], rattleLp[2], rattleLp2[2], exLp[2], exLp2[2], slapLp;
     Rng rngL, rngR, rngC;
 
     float subEnv = 0, gateEnv = 0, compEnv = 0, prevGate = 0, flicker = 1;

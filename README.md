@@ -34,7 +34,7 @@ Signal flow: **input -> sub pressure -> amp -> trunk rattle -> cabin vibration -
 | 45-70 Hz | Trunk panels and large body cavities |
 | 80-120 Hz | License plate and loose metal hardware |
 | 150-250 Hz | Interior plastic trim and smaller panels |
-| Higher | Plate ring, speaker buzz, grille rattle and fine mechanical chatter |
+| 0.5-2.5 kHz | Plate ring, speaker buzz, grille rattle and fine mechanical chatter (no hiss: the car body filters the top end) |
 
 **10 presets:** Factory Bump, Parking Lot Party, Cruise By, Blown Twelves, License To Rattle, Rattlin',
 Next Lane Over, Subtle Thump (mix-bus friendly), Two-Door Tin Can, SPL Competition.
