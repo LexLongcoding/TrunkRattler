@@ -23,7 +23,7 @@ inline const std::vector<FactoryPreset>& factoryPresets()
           { { "woof", 80 }, { "rattle", 40 }, { "buzz", 30 }, { "clip", 92 }, { "flex", 55 }, { "distance", 25 } } },
         { "LICENSE TO RATTLE", "The rear plate is held on by one bolt. It buzzes on every kick.",
           { { "woof", 65 }, { "rattle", 45 }, { "buzz", 90 }, { "clip", 35 }, { "flex", 85 }, { "distance", 20 }, { "trunk_size", 40 } } },
-        { "TRUNK FULL OF JUNK", "Big trunk, loose jack, empty bottles and a spare that was never bolted down.",
+        { "RATTLIN'", "Big trunk, loose jack, empty bottles and a spare that was never bolted down.",
           { { "woof", 70 }, { "rattle", 95 }, { "buzz", 55 }, { "clip", 40 }, { "flex", 80 }, { "distance", 30 }, { "trunk_size", 85 } } },
         { "NEXT LANE OVER", "Stopped at a red light beside it, windows up.",
           { { "woof", 65 }, { "rattle", 40 }, { "buzz", 30 }, { "clip", 45 }, { "flex", 55 }, { "distance", 60 }, { "trunk_size", 45 }, { "width", 70 } } },

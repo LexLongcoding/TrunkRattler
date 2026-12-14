@@ -59,13 +59,18 @@ void Display::paint (Graphics& g)
     g.drawText ("8888888888888888", line1, Justification::left, false);   // unlit segments
     if (st.paramName.isNotEmpty())
     {
-        glowText (st.paramName, line1, theme::monoFont (34.0f), on, Justification::left);
-        glowText (st.paramValue, line1, theme::monoFont (34.0f), theme::amber, Justification::right);
+        const float wn = GlyphArrangement::getStringWidth (theme::monoFont (34.0f), st.paramName + "  " + st.paramValue);
+        const float hn = wn > line1.getWidth() ? jmax (20.0f, 34.0f * line1.getWidth() / wn) : 34.0f;
+        glowText (st.paramName, line1, theme::monoFont (hn), on, Justification::centredLeft);
+        glowText (st.paramValue, line1, theme::monoFont (hn), theme::amber, Justification::centredRight);
     }
     else
     {
-        glowText (st.user ? String ("USR") : "P" + String (st.program + 1).paddedLeft ('0', 2), line1.removeFromLeft (58.0f), theme::monoFont (34.0f), theme::amber, Justification::left);
-        glowText (st.presetName.substring (0, 17), line1, theme::monoFont (34.0f), on, Justification::left);
+        glowText (st.user ? String ("USR") : "P" + String (st.program + 1).paddedLeft ('0', 2), line1.removeFromLeft (62.0f), theme::monoFont (34.0f), theme::amber, Justification::left);
+        // long names get a narrower font so the whole name always fits
+        const float w34 = GlyphArrangement::getStringWidth (theme::monoFont (34.0f), st.presetName);
+        const float h = w34 > line1.getWidth() ? jmax (20.0f, 34.0f * line1.getWidth() / w34) : 34.0f;
+        glowText (st.presetName, line1, theme::monoFont (h), on, Justification::centredLeft);
     }
 
     // --- indicators

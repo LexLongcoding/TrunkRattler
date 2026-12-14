@@ -112,6 +112,8 @@ void TrunkRattlerProcessor::applyProgram (int i)
     for (auto& [id, value] : factoryPresets()[(size_t) i].values)
         if (auto* rp = apvts.getParameter (id))
             rp->setValueNotifyingHost (rp->convertTo0to1 (value));
+    // tell the host the program changed, so its own preset list (e.g. Cubase's program menu) follows the UI
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true));
 }
 
 // ------------------------------------------------------------------ user presets
@@ -161,6 +163,7 @@ bool TrunkRattlerProcessor::loadUserPreset (const juce::File& f)
         if (auto* rp = apvts.getParameter (e->getStringAttribute ("id")))
             rp->setValueNotifyingHost (rp->convertTo0to1 ((float) e->getDoubleAttribute ("value")));
     apvts.state.setProperty ("userPreset", xml->getStringAttribute ("name", f.getFileNameWithoutExtension()), nullptr);
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true));
     return true;
 }
 
@@ -180,6 +183,7 @@ void TrunkRattlerProcessor::setStateInformation (const void* data, int size)
             auto tree = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
             apvts.replaceState (tree);
+            updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true));
         }
 }
 

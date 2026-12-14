@@ -129,7 +129,7 @@ int main (int argc, char** argv)
         char buf[200];
         std::snprintf (buf, sizeof buf, "%-20s peak %.3f  level %+5.1f dB vs dry", presets[p].name, pk, level);
         check (finite && pk <= 0.981f && level > -5.0f && level < 5.0f, buf);
-        std::string fn = presets[p].name; for (auto& c : fn) if (c == ' ' || c == '-') c = '_';
+        std::string fn = presets[p].name; for (auto& c : fn) if (c == ' ' || c == '-' || c == '\'') c = '_';
         writeWav (out + "/" + std::to_string (p + 1) + "_" + fn + ".wav", L, R, (int) sr);
     }
 

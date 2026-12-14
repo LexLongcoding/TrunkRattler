@@ -55,6 +55,22 @@ int main (int argc, char** argv)
 
     check (proc.getParameters().size() == 10, "10 parameters");
     check (proc.getNumPrograms() == 10, "10 factory presets");
+    check (proc.getProgramName (5) == "RATTLIN'", "preset 6 is RATTLIN'");
+
+    // the host hears about preset changes made from the UI (Cubase's program menu follows them)
+    {
+        struct Listener : juce::AudioProcessorListener
+        {
+            int programChanges = 0;
+            void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+            void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { if (d.programChanged) ++programChanges; }
+        } listener;
+        proc.addListener (&listener);
+        proc.loadFactoryPreset (4);
+        proc.removeListener (&listener);
+        check (listener.programChanges > 0 && proc.getCurrentProgram() == 4, "host notified of a preset picked in the UI");
+        proc.loadFactoryPreset (0);
+    }
     check (proc.getLatencySamples() > 0 && proc.getLatencySamples() < 200, "limiter look-ahead reported as latency (" + juce::String (proc.getLatencySamples()) + " samples)");
 
     bool idsOk = true;
@@ -125,7 +141,7 @@ int main (int argc, char** argv)
     {
         struct Shot { const char* file; int program; float scale; float level; };
         const Shot shots[] = { { "editor.png", 0, 1.0f, 0.7f }, { "editor@2x.png", 0, 2.0f, 0.7f },
-                               { "editor_spl.png", 9, 1.0f, 0.9f }, { "editor_idle.png", 7, 1.0f, 0.0f } };
+                               { "editor_spl.png", 9, 1.0f, 0.9f }, { "editor_junk.png", 5, 1.0f, 0.7f }, { "editor_idle.png", 7, 1.0f, 0.0f } };
         for (auto& s : shots)
         {
             proc.loadFactoryPreset (s.program);

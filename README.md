@@ -36,7 +36,7 @@ Signal flow: **input -> sub pressure -> amp -> trunk rattle -> cabin vibration -
 | 150-250 Hz | Interior plastic trim and smaller panels |
 | Higher | Plate ring, speaker buzz, grille rattle and fine mechanical chatter |
 
-**10 presets:** Factory Bump, Parking Lot Party, Cruise By, Blown Twelves, License To Rattle, Trunk Full Of Junk,
+**10 presets:** Factory Bump, Parking Lot Party, Cruise By, Blown Twelves, License To Rattle, Rattlin',
 Next Lane Over, Subtle Thump (mix-bus friendly), Two-Door Tin Can, SPL Competition.
 Save your own with the **SAVE** button; click the preset name on the display to load, delete or find them.
 
