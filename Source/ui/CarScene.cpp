@@ -148,13 +148,10 @@ Path lidPath()
 
 void paintPaint (Graphics& g, const Path& p, Rectangle<float> b)
 {
-    // glossy black paint: dark body, dusk-sky reflection along the shoulder, street light on the top surfaces
-    ColourGradient paint (Colour (0xff3d424d), 0, b.getY(), Colour (0xff040405), 0, b.getBottom(), false);
-    paint.addColour (0.30, Colour (0xff1a1c22));
-    paint.addColour (0.49, Colour (0xff141519));
-    paint.addColour (0.515, Colour (0xff5a4c66));
-    paint.addColour (0.54, Colour (0xff121317));
-    paint.addColour (0.80, Colour (0xff08090b));
+    // glossy black paint, evenly lit: only a gentle fall-off from the top surfaces to the sills
+    ColourGradient paint (Colour (0xff2b2e35), 0, b.getY(), Colour (0xff111216), 0, b.getBottom(), false);
+    paint.addColour (0.35, Colour (0xff1e2026));
+    paint.addColour (0.70, Colour (0xff17191d));
     g.setGradientFill (paint);
     g.fillPath (p);
 }
@@ -252,6 +249,17 @@ void drawBody (Graphics& g)
         g.setColour (Colours::white.withAlpha (0.05f));
         g.fillPath (st.p, AffineTransform::translation (L (330), 0));
     };
+    // windshield, seen almost edge-on: a sliver of glass between the hood and the roof
+    { PB ws; ws.m (442, 261).l (624, 151).q (638, 141, 662, 136).l (640, 154).l (494, 272).z();
+      const auto wb = ws.p.getBounds();
+      ColourGradient wg (Colour (0xff6f8496), wb.getX(), wb.getBottom(), Colour (0xff2a3442), wb.getRight(), wb.getY(), false);
+      wg.addColour (0.5, Colour (0xff46566a));
+      g.setGradientFill (wg); g.fillPath (ws.p);
+      g.setColour (Colours::white.withAlpha (0.22f));
+      { PB e; e.m (446, 262).l (626, 152); g.strokePath (e.p, PathStrokeType (0.9f)); }
+      g.setColour (Colour (0xff050506));
+      { PB c; c.m (438, 262).l (500, 280); g.strokePath (c.p, PathStrokeType (2.2f)); }   // cowl trim
+    }
     { PB w; w.m (526, 272).l (638, 162).q (654, 150, 690, 148).l (782, 146).l (782, 262).z(); glass (w.p); }
     { PB w; w.m (818, 144).l (986, 140).q (1010, 142, 1026, 156).l (1080, 232).l (818, 254).z(); glass (w.p); }
     { PB v; v.m (958, 141).l (962, 248); g.setColour (Colour (0xff050506)); g.strokePath (v.p, PathStrokeType (L (9))); }
@@ -265,11 +273,8 @@ void drawBody (Graphics& g)
         d.m (1110, 240).q (1128, 300, 1076, 350);
         g.strokePath (d.p, PathStrokeType (1.4f));
     }
-    // shoulder highlight under the windows and the lower body crease
+    // lower body crease
     {
-        PB h; h.m (90, 342).q (300, 300, 470, 292).l (1330, 250);
-        g.setColour (Colour (0xff9aa3b3).withAlpha (0.45f));
-        g.strokePath (h.p, PathStrokeType (1.1f));
         PB c; c.m (425, 402).q (720, 397, 1026, 392);
         g.setColour (Colours::white.withAlpha (0.10f));
         g.strokePath (c.p, PathStrokeType (1.0f));
